@@ -30,7 +30,7 @@ ifeq ($(CONFIG_ARCH_RV64I),y)
 
 # workaround for C906 ldd performance issue
 ifeq ($(CONFIG_ARCH_CVITEK),y)
-	KBUILD_CFLAGS += -mno-ldd
+	KBUILD_CFLAGS += $(call cc-option,-mno-ldd)
 endif
 
 	KBUILD_LDFLAGS += -melf64lriscv
@@ -55,6 +55,11 @@ riscv-march-aflags-$(CONFIG_RISCV_ISA_C)	:= $(riscv-march-aflags-y)c
 riscv-march-aflags-$(CONFIG_VECTOR_1_0)		:= $(riscv-march-aflags-y)v
 riscv-march-aflags-$(CONFIG_VECTOR_0_7)		:= $(riscv-march-aflags-y)v0p7
 riscv-march-aflags-$(CONFIG_RISCV_ISA_THEAD)	:= $(riscv-march-aflags-y)xthead
+
+# Newer binutils (2.38 and later) need the CSR and fence instructions named.
+toolchain-need-zicsr-zifencei := $(call cc-option-yn, -march=$(riscv-march-cflags-y)_zicsr_zifencei)
+riscv-march-cflags-$(toolchain-need-zicsr-zifencei) := $(riscv-march-cflags-y)_zicsr_zifencei
+riscv-march-aflags-$(toolchain-need-zicsr-zifencei) := $(riscv-march-aflags-y)_zicsr_zifencei
 
 KBUILD_CFLAGS += -march=$(riscv-march-cflags-y) -Wa,-march=$(riscv-march-aflags-y)
 KBUILD_AFLAGS += -march=$(riscv-march-aflags-y)
