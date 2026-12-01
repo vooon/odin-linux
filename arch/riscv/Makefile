@@ -53,7 +53,14 @@ riscv-march-aflags-$(CONFIG_ARCH_RV64I)		:= rv64ima
 riscv-march-aflags-$(CONFIG_FPU)		:= $(riscv-march-aflags-y)fd
 riscv-march-aflags-$(CONFIG_RISCV_ISA_C)	:= $(riscv-march-aflags-y)c
 riscv-march-aflags-$(CONFIG_VECTOR_1_0)		:= $(riscv-march-aflags-y)v
+# The vendor toolchain knows the 0.7.1 vector extension as "v0p7"; mainline
+# tools know it as xtheadvector, added to -march further down.
+toolchain-has-xtheadvector := $(call cc-option-yn, -march=$(riscv-march-aflags-y)_xtheadvector)
+ifeq ($(toolchain-has-xtheadvector),y)
+riscv-xtheadvector-$(CONFIG_VECTOR_0_7)		:= _xtheadvector
+else
 riscv-march-aflags-$(CONFIG_VECTOR_0_7)		:= $(riscv-march-aflags-y)v0p7
+endif
 riscv-march-aflags-$(CONFIG_RISCV_ISA_THEAD)	:= $(riscv-march-aflags-y)xthead
 
 # Newer binutils (2.38 and later) need the CSR and fence instructions named.
@@ -66,7 +73,7 @@ riscv-march-aflags-$(toolchain-need-zicsr-zifencei) := $(riscv-march-aflags-y)_z
 # operands of inline assembly, which the assembler rejects.
 riscv-xthead-$(CONFIG_RISCV_XTHEAD_C906) := _xtheadba_xtheadbb_xtheadbs_xtheadcondmov_xtheadmac_xtheadmempair
 riscv-march-cflags-y := $(riscv-march-cflags-y)$(riscv-xthead-y)
-riscv-march-aflags-y := $(riscv-march-aflags-y)$(riscv-xthead-y)
+riscv-march-aflags-y := $(riscv-march-aflags-y)$(riscv-xthead-y)$(riscv-xtheadvector-y)
 
 KBUILD_CFLAGS += -march=$(riscv-march-cflags-y) -Wa,-march=$(riscv-march-aflags-y)
 KBUILD_AFLAGS += -march=$(riscv-march-aflags-y)
