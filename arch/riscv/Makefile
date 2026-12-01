@@ -79,6 +79,11 @@ KBUILD_CFLAGS += -march=$(riscv-march-cflags-y) -Wa,-march=$(riscv-march-aflags-
 KBUILD_AFLAGS += -march=$(riscv-march-aflags-y)
 
 KBUILD_CFLAGS += -mno-save-restore
+
+# No unwind tables: the kernel does not use them, and current compilers
+# emit them with R_RISCV_32_PCREL relocations, which the module loader of
+# this kernel does not know.
+KBUILD_CFLAGS += -fno-asynchronous-unwind-tables -fno-unwind-tables
 KBUILD_CFLAGS += -DCONFIG_PAGE_OFFSET=$(CONFIG_PAGE_OFFSET)
 
 machine-$(CONFIG_ARCH_CVITEK)       += cvitek
