@@ -338,6 +338,18 @@ config TUNE_GENERIC
 
 endchoice
 
+config RISCV_XTHEAD_C906
+	bool "Compile the kernel with the T-Head C906 instruction extensions"
+	depends on 64BIT
+	depends on $(cc-option,-mabi=lp64 -march=rv64ima_xtheadba)
+	help
+	  Lets the compiler use the T-Head bit manipulation, conditional
+	  move, multiply-accumulate and paired memory access
+	  instructions in kernel code. Such a kernel runs only on cores
+	  that have them (C906, C910 and relatives).
+
+	  If you don't know what to do here, say N.
+
 config RISCV_ISA_C
 	bool "Emit compressed instructions when building Linux"
 	default y

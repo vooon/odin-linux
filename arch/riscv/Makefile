@@ -61,6 +61,13 @@ toolchain-need-zicsr-zifencei := $(call cc-option-yn, -march=$(riscv-march-cflag
 riscv-march-cflags-$(toolchain-need-zicsr-zifencei) := $(riscv-march-cflags-y)_zicsr_zifencei
 riscv-march-aflags-$(toolchain-need-zicsr-zifencei) := $(riscv-march-aflags-y)_zicsr_zifencei
 
+# T-Head extensions the compiler may use in kernel code. No floating point
+# ones, and no xtheadmemidx: GCC 14 puts indexed addresses into the "m"
+# operands of inline assembly, which the assembler rejects.
+riscv-xthead-$(CONFIG_RISCV_XTHEAD_C906) := _xtheadba_xtheadbb_xtheadbs_xtheadcondmov_xtheadmac_xtheadmempair
+riscv-march-cflags-y := $(riscv-march-cflags-y)$(riscv-xthead-y)
+riscv-march-aflags-y := $(riscv-march-aflags-y)$(riscv-xthead-y)
+
 KBUILD_CFLAGS += -march=$(riscv-march-cflags-y) -Wa,-march=$(riscv-march-aflags-y)
 KBUILD_AFLAGS += -march=$(riscv-march-aflags-y)
 
