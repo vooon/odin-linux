@@ -9,6 +9,7 @@
 #include "sg2002.dtsi"
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/leds/common.h>
+#include "sg2002-odin-video.dtsi"
 
 / {
 	model = "Milk-V Duo 256M";
@@ -20,6 +21,7 @@
 		serial2 = &uart2;
 		serial3 = &uart3;
 		serial4 = &uart4;
+		i2c2 = &i2c2;
 	};
 
 	chosen {
@@ -113,6 +115,17 @@
 	no-mmc;
 	no-sdio;
 	disable-wp;
+};
+
+/* Camera connector: sensor control bus and reset */
+&i2c2 {
+	status = "okay";
+};
+
+&mipi_rx {
+	snsr-reset-gpios = <&portc 17 GPIO_ACTIVE_LOW>,
+			   <&portc 17 GPIO_ACTIVE_LOW>,
+			   <&portc 17 GPIO_ACTIVE_LOW>;
 };
 
 &uart0 {

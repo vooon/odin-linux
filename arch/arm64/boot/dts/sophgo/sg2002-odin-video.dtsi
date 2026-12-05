@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * Nodes for Sophgo's out-of-tree video drivers (osdrv), with the vendor's
+ * bindings: memory for the ION allocator, MIPI receiver, ISP, scaler,
+ * dewarp, encoder and NPU. Not mainline bindings.
+ */
+
+/ {
+	reserved-memory {
+		/* Stays in the linear map: the drivers use phys_to_virt() on it. */
+		ion_reserved: ion@8b300000 {
+			reg = <0x8b300000 0x04b00000>;
+		};
+	};
+
+	cvitek-ion {
+		compatible = "cvitek,cvitek-ion";
+
+		heap_carveout@0 {
+			compatible = "cvitek,carveout";
+			memory-region = <&ion_reserved>;
+		};
+	};
+
+	sys {
+		compatible = "cvitek,sys";
+	};
+
+	base {
+		compatible = "cvitek,base";
+		reg = <0x0a0c8000 0x20>;
+		reg-names = "vip_sys";
+		clocks = <&clk CLK_EFUSE>, <&clk CLK_APB_EFUSE>;
+		clock-names = "clk_efuse", "clk_apb_efuse";
+	};
+
+	mipi_rx: cif {
+		compatible = "cvitek,cif";
+		reg = <0x0a0c2000 0x2000>, <0x0a0d0000 0x1000>,
+		      <0x0a0c4000 0x2000>, <0x0a0c6000 0x2000>,
+		      <0x03001c30 0x30>;
+		reg-names = "csi_mac0", "csi_wrap0", "csi_mac1", "csi_mac2", "pad_ctrl";
+		interrupts = <GIC_SPI 10 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 11 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "csi0", "csi1";
+		/* CSIPHY0, CSIPHY1 and their APB resets */
+		resets = <&rst 70>, <&rst 72>, <&rst 71>, <&rst 73>;
+		reset-names = "phy0", "phy1", "phy-apb0", "phy-apb1";
+		clocks = <&clk CLK_CAM0>, <&clk CLK_CAM1>, <&clk CLK_SRC_VIP_SYS_2>,
+			 <&clk CLK_MIPIMPLL>, <&clk CLK_DISPPLL>, <&clk CLK_FPLL>;
+		clock-names = "clk_cam0", "clk_cam1", "clk_sys_2",
+			      "clk_mipimpll", "clk_disppll", "clk_fpll";
+	};
+
+	vi {
+		compatible = "cvitek,vi";
+		reg = <0x0a000000 0x80000>;
+		interrupts = <GIC_SPI 8 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "isp";
+		clocks = <&clk CLK_SRC_VIP_SYS_0>, <&clk CLK_SRC_VIP_SYS_1>,
+			 <&clk CLK_SRC_VIP_SYS_2>, <&clk CLK_SRC_VIP_SYS_3>,
+			 <&clk CLK_AXI_VIP>, <&clk CLK_CSI_BE_VIP>,
+			 <&clk CLK_RAW_VIP>, <&clk CLK_ISP_TOP_VIP>,
+			 <&clk CLK_CSI_MAC0_VIP>, <&clk CLK_CSI_MAC1_VIP>,
+			 <&clk CLK_CSI_MAC2_VIP>;
+		clock-names = "clk_sys_0", "clk_sys_1", "clk_sys_2", "clk_sys_3",
+			      "clk_axi", "clk_csi_be", "clk_raw", "clk_isp_top",
+			      "clk_csi_mac0", "clk_csi_mac1", "clk_csi_mac2";
+		clock-freq-vip-sys1 = <300000000>;
+	};
+
+	vpss {
+		compatible = "cvitek,vpss";
+		reg = <0x0a080000 0x10000>, <0x0a0d1000 0x100>;
+		reg-names = "sc";
+		interrupts = <GIC_SPI 9 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "sc";
+		clocks = <&clk CLK_SRC_VIP_SYS_0>, <&clk CLK_SRC_VIP_SYS_1>,
+			 <&clk CLK_SRC_VIP_SYS_2>, <&clk CLK_IMG_D_VIP>,
+			 <&clk CLK_IMG_V_VIP>, <&clk CLK_SC_TOP_VIP>,
+			 <&clk CLK_SC_D_VIP>, <&clk CLK_SC_V1_VIP>,
+			 <&clk CLK_SC_V2_VIP>, <&clk CLK_SC_V3_VIP>;
+		clock-names = "clk_sys_0", "clk_sys_1", "clk_sys_2", "clk_img_d",
+			      "clk_img_v", "clk_sc_top", "clk_sc_d", "clk_sc_v1",
+			      "clk_sc_v2", "clk_sc_v3";
+		clock-freq-vip-sys1 = <300000000>;
+	};
+
+	dwa {
+		compatible = "cvitek,dwa";
+		reg = <0x0a0c0000 0x1000>;
+		reg-names = "dwa";
+		interrupts = <GIC_SPI 12 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "dwa";
+		clocks = <&clk CLK_SRC_VIP_SYS_0>, <&clk CLK_SRC_VIP_SYS_1>,
+			 <&clk CLK_SRC_VIP_SYS_2>, <&clk CLK_SRC_VIP_SYS_3>,
+			 <&clk CLK_SRC_VIP_SYS_4>, <&clk CLK_DWA_VIP>;
+		clock-names = "clk_sys_0", "clk_sys_1", "clk_sys_2", "clk_sys_3",
+			      "clk_sys_4", "clk_dwa";
+		clock-freq-vip-sys1 = <300000000>;
+	};
+
+	rgn {
+		compatible = "cvitek,rgn";
+	};
+
+	tpu {
+		compatible = "cvitek,tpu";
+		reg = <0x0c100000 0x1000>, <0x0c101000 0x1000>;
+		reg-names = "tdma", "tiu";
+		interrupts = <GIC_SPI 59 IRQ_TYPE_EDGE_RISING>,
+			     <GIC_SPI 60 IRQ_TYPE_EDGE_RISING>;
+		clocks = <&clk CLK_TPU>, <&clk CLK_TPU_FAB>;
+		clock-names = "clk_tpu_axi", "clk_tpu_fab";
+		resets = <&rst RST_TDMA>, <&rst RST_TPU>, <&rst RST_TPUSYS>;
+		reset-names = "res_tdma", "res_tpu", "res_tpusys";
+	};
+
+	vcodec {
+		compatible = "cvitek,asic-vcodec";
+		reg = <0x0b020000 0x10000>, <0x0b010000 0x10000>, <0x0b030000 0x100>,
+		      <0x0b058000 0x100>, <0x0b050000 0x400>;
+		reg-names = "h265", "h264", "vc_ctrl", "vc_sbm", "vc_addr_remap";
+		interrupts = <GIC_SPI 6 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 5 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 7 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "h265", "h264", "sbm";
+		clocks = <&clk CLK_AXI_VIDEO_CODEC>,
+			 <&clk CLK_H264C>, <&clk CLK_APB_H264C>,
+			 <&clk CLK_H265C>, <&clk CLK_APB_H265C>,
+			 <&clk CLK_VC_SRC0>, <&clk CLK_VC_SRC1>,
+			 <&clk CLK_VC_SRC2>, <&clk CLK_CFG_REG_VC>;
+		clock-names = "clk_axi_video_codec",
+			      "clk_h264c", "clk_apb_h264c",
+			      "clk_h265c", "clk_apb_h265c",
+			      "clk_vc_src0", "clk_vc_src1",
+			      "clk_vc_src2", "clk_cfg_reg_vc";
+	};
+
+	jpu {
+		compatible = "cvitek,asic-jpeg";
+		reg = <0x0b000000 0x300>, <0x0b030000 0x100>, <0x0b058000 0x100>;
+		reg-names = "jpeg", "vc_ctrl", "vc_sbm";
+		interrupts = <GIC_SPI 4 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "jpeg";
+		clocks = <&clk CLK_AXI_VIDEO_CODEC>,
+			 <&clk CLK_JPEG>, <&clk CLK_APB_JPEG>,
+			 <&clk CLK_VC_SRC0>, <&clk CLK_VC_SRC1>,
+			 <&clk CLK_VC_SRC2>, <&clk CLK_CFG_REG_VC>;
+		clock-names = "clk_axi_video_codec",
+			      "clk_jpeg", "clk_apb_jpeg",
+			      "clk_vc_src0", "clk_vc_src1",
+			      "clk_vc_src2", "clk_cfg_reg_vc";
+		resets = <&rst RST_JPEG>;
+		reset-names = "jpeg";
+	};
+
+	cvi_vc_drv {
+		compatible = "cvitek,cvi_vc_drv";
+		reg = <0x0b030000 0x100>, <0x0b058000 0x100>, <0x0b050000 0x400>;
+		reg-names = "vc_ctrl", "vc_sbm", "vc_addr_remap";
+	};
+};
