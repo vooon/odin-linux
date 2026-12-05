@@ -13,7 +13,8 @@
 
 / {
 	model = "Milk-V Duo 256M";
-	compatible = "milkv,duo256m", "sophgo,sg2002";
+	/* The first name tells the two main cores of this board apart. */
+	compatible = "milkv,duo256m-a53", "milkv,duo256m", "sophgo,sg2002";
 
 	aliases {
 		serial0 = &uart0;
