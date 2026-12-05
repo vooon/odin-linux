@@ -30,7 +30,38 @@
 		compatible = "cvitek,base";
 		reg = <0x0a0c8000 0x20>;
 		reg-names = "vip_sys";
-		clocks = <&clk CLK_EFUSE>, <&clk CLK_APB_EFUSE>;
+		/*
+		 * After the two named clocks: every gate of the video, encoder
+		 * and NPU blocks. The driver keeps them all running, as the
+		 * vendor kernel does; the other drivers touch their registers
+		 * without asking for the clock first.
+		 */
+		clocks = <&clk CLK_EFUSE>, <&clk CLK_APB_EFUSE>,
+			 <&clk CLK_AXI_VIP>, <&clk CLK_CFG_REG_VIP>,
+			 <&clk CLK_SRC_VIP_SYS_0>, <&clk CLK_SRC_VIP_SYS_1>,
+			 <&clk CLK_SRC_VIP_SYS_2>, <&clk CLK_SRC_VIP_SYS_3>,
+			 <&clk CLK_SRC_VIP_SYS_4>,
+			 <&clk CLK_CSI_BE_VIP>, <&clk CLK_CSI_MAC0_VIP>,
+			 <&clk CLK_CSI_MAC1_VIP>, <&clk CLK_CSI_MAC2_VIP>,
+			 <&clk CLK_CSI0_RX_VIP>, <&clk CLK_CSI1_RX_VIP>,
+			 <&clk CLK_ISP_TOP_VIP>, <&clk CLK_RAW_VIP>,
+			 <&clk CLK_IMG_D_VIP>, <&clk CLK_IMG_V_VIP>,
+			 <&clk CLK_SC_TOP_VIP>, <&clk CLK_SC_D_VIP>,
+			 <&clk CLK_SC_V1_VIP>, <&clk CLK_SC_V2_VIP>,
+			 <&clk CLK_SC_V3_VIP>, <&clk CLK_DWA_VIP>,
+			 <&clk CLK_PAD_VI_VIP>, <&clk CLK_PAD_VI1_VIP>,
+			 <&clk CLK_PAD_VI2_VIP>,
+			 <&clk CLK_VIP_IP0>, <&clk CLK_VIP_IP1>,
+			 <&clk CLK_VIP_IP2>, <&clk CLK_VIP_IP3>,
+			 <&clk CLK_IVE_VIP>, <&clk CLK_OSDC_VIP>,
+			 <&clk CLK_CAM0_VIP>,
+			 <&clk CLK_AXI_VIDEO_CODEC>, <&clk CLK_CFG_REG_VC>,
+			 <&clk CLK_VC_SRC0>, <&clk CLK_VC_SRC1>,
+			 <&clk CLK_VC_SRC2>,
+			 <&clk CLK_H264C>, <&clk CLK_APB_H264C>,
+			 <&clk CLK_H265C>, <&clk CLK_APB_H265C>,
+			 <&clk CLK_JPEG>, <&clk CLK_APB_JPEG>,
+			 <&clk CLK_TPU>, <&clk CLK_TPU_FAB>;
 		clock-names = "clk_efuse", "clk_apb_efuse";
 	};
 
