@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * Sophgo SG2002 on its Cortex-A53: the SG2000 with 256 MiB of memory.
+ */
+
+#include <dt-bindings/pinctrl/pinctrl-sg2002.h>
+#include "sg2000.dtsi"
+
+/ {
+	compatible = "sophgo,sg2002";
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x80000000 0x10000000>;
+	};
+};
+
+&pinctrl {
+	compatible = "sophgo,sg2002-pinctrl";
+};
+
+&clk {
+	compatible = "sophgo,sg2002-clk", "sophgo,sg2000-clk";
+};
+
+&sdhci0 {
+	compatible = "sophgo,sg2002-dwcmshc";
+};
