@@ -26,7 +26,7 @@
 	};
 
 	chosen {
-		stdout-path = "serial0:115200n8";
+		stdout-path = "serial2:115200n8";
 	};
 
 	leds {
@@ -69,6 +69,41 @@
 				 <PINMUX(PIN_UART0_RX, 0)>;
 			bias-pull-up;
 			drive-strength-microamp = <10800>;
+			power-source = <3300>;
+		};
+	};
+
+	/* Console: header pins 6 (TX) and 7 (RX) */
+	uart2_cfg: uart2-cfg {
+		uart2-pins {
+			pinmux = <PINMUX(PIN_SD1_D2, 2)>,
+				 <PINMUX(PIN_SD1_D1, 2)>;
+			bias-pull-up;
+			power-source = <3300>;
+		};
+	};
+
+	/*
+	 * Header pins 9 to 11. The chip selects are GPIOs: pin 12 (port E,
+	 * line 18) and pin 4 (port A, line 19), pulled up.
+	 */
+	spi2_cfg: spi2-cfg {
+		spi2-pins {
+			pinmux = <PINMUX(PIN_SD1_CLK, 1)>,
+				 <PINMUX(PIN_SD1_CMD, 1)>,
+				 <PINMUX(PIN_SD1_D0, 1)>;
+			power-source = <3300>;
+		};
+
+		spi2-cs0-pins {
+			pinmux = <PINMUX(PIN_SD1_D3, 3)>;
+			bias-pull-up;
+			power-source = <3300>;
+		};
+
+		spi2-cs1-pins {
+			pinmux = <PINMUX(PIN_JTAG_CPU_TMS, 3)>;
+			bias-pull-up;
 			power-source = <3300>;
 		};
 	};
@@ -129,10 +164,40 @@
 			   <&portc 17 GPIO_ACTIVE_LOW>;
 };
 
+/*
+ * Control receiver (CRSF), header pins 16 and 17. Meant for the real-time
+ * core; open to Linux until that core's firmware takes it.
+ */
 &uart0 {
 	pinctrl-0 = <&uart0_cfg>;
 	pinctrl-names = "default";
 	status = "okay";
+};
+
+/* Console */
+&uart2 {
+	pinctrl-0 = <&uart2_cfg>;
+	pinctrl-names = "default";
+	status = "okay";
+};
+
+/*
+ * Inertial sensor and barometer of the prototype (GY-91: MPU-6500 and
+ * BMP280 on one bus). Meant for the real-time core; exposed to Linux as one
+ * raw SPI device for wiring tests until then. The controller has a single
+ * chip select and its driver cannot serve a second device through a GPIO,
+ * so both selects are left to the test program as plain GPIOs.
+ */
+&spi2 {
+	pinctrl-0 = <&spi2_cfg>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	sensors@0 {
+		compatible = "rohm,dh2228fv";	/* stands for "raw SPI device" */
+		reg = <0>;
+		spi-max-frequency = <1000000>;
+	};
 };
 
 &usb {
