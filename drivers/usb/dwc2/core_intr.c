@@ -244,6 +244,22 @@ static void dwc2_handle_otg_intr(struct dwc2_hsotg *hsotg)
 
 	/* Clear GOTGINT */
 	dwc2_writel(hsotg, gotgint, GOTGINT);
+
+	/*
+	 * Some cores keep "session end detected" asserted for as long as the
+	 * B-session is not valid (Sophgo CV1800 and SG2002). With a role
+	 * switch that starts when the A-session override is written, before
+	 * the controller is forced into host mode, and lasts while it is a
+	 * host. The bit cannot be cleared then, and leaving it enabled is an
+	 * interrupt storm that a single-CPU system does not get out of: the
+	 * role switch never gets as far as forcing the mode. Mask the OTG
+	 * interrupt; the next initialisation of the core enables it again.
+	 */
+	if (dwc2_readl(hsotg, GOTGINT) & gotgint & GOTGINT_SES_END_DET) {
+		gintmsk = dwc2_readl(hsotg, GINTMSK);
+		gintmsk &= ~GINTSTS_OTGINT;
+		dwc2_writel(hsotg, gintmsk, GINTMSK);
+	}
 }
 
 /**
