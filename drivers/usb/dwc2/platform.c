@@ -604,6 +604,9 @@ static int dwc2_driver_probe(struct platform_device *dev)
 		hsotg->hcd_enabled = 1;
 	}
 
+	/* Registering the host controller left the PHY in host mode. */
+	dwc2_drd_phy_default_role(hsotg);
+
 	platform_set_drvdata(dev, hsotg);
 	hsotg->hibernated = 0;
 

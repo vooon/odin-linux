@@ -9,6 +9,7 @@
 
 #include <linux/clk.h>
 #include <linux/iopoll.h>
+#include <linux/phy/phy.h>
 #include <linux/platform_device.h>
 #include <linux/usb/role.h>
 #include "core.h"
@@ -83,6 +84,35 @@ static int dwc2_ovr_bvalid(struct dwc2_hsotg *hsotg, bool valid)
 	return 0;
 }
 
+/*
+ * Tell the PHY which role the controller has. The USB core puts the PHY
+ * into host mode when the host controller is registered and nothing moves
+ * it afterwards. A PHY that overrides the ID state itself (Sophgo CV1800)
+ * then contradicts the role forced in the controller, and a gadget is
+ * never seen by the host.
+ */
+static void dwc2_drd_phy_set_role(struct dwc2_hsotg *hsotg, enum usb_role role)
+{
+	if (role == USB_ROLE_NONE) {
+		if (hsotg->role_sw_default_mode == USB_DR_MODE_HOST)
+			role = USB_ROLE_HOST;
+		else if (hsotg->role_sw_default_mode == USB_DR_MODE_PERIPHERAL)
+			role = USB_ROLE_DEVICE;
+		else
+			return;
+	}
+
+	phy_set_mode(hsotg->phy, role == USB_ROLE_HOST ?
+		     PHY_MODE_USB_HOST : PHY_MODE_USB_DEVICE);
+}
+
+/* To be called once the host controller is registered. */
+void dwc2_drd_phy_default_role(struct dwc2_hsotg *hsotg)
+{
+	if (hsotg->role_sw)
+		dwc2_drd_phy_set_role(hsotg, USB_ROLE_NONE);
+}
+
 static int dwc2_drd_role_sw_set(struct usb_role_switch *sw, enum usb_role role)
 {
 	struct dwc2_hsotg *hsotg = usb_role_switch_get_drvdata(sw);
@@ -155,6 +185,8 @@ static int dwc2_drd_role_sw_set(struct usb_role_switch *sw, enum usb_role role)
 	}
 
 	spin_unlock_irqrestore(&hsotg->lock, flags);
+
+	dwc2_drd_phy_set_role(hsotg, role);
 
 	if (!already && hsotg->dr_mode == USB_DR_MODE_OTG)
 		/* This will raise a Connector ID Status Change Interrupt */
