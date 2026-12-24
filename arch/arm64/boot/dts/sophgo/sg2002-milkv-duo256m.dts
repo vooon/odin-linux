@@ -200,8 +200,15 @@
 	};
 };
 
+/*
+ * One port, two uses: a gadget towards a PC, or a host for a Wi-Fi module.
+ * Userspace picks the role through the role switch; without it the port
+ * is a device, so a board with broken software is still reachable.
+ */
 &usb {
-	dr_mode = "peripheral";
+	dr_mode = "otg";
+	usb-role-switch;
+	role-switch-default-mode = "peripheral";
 	g-rx-fifo-size = <536>;
 	g-np-tx-fifo-size = <32>;
 	g-tx-fifo-size = <768 512 512 384 128 128>;
