@@ -13,6 +13,39 @@
 		device_type = "memory";
 		reg = <0x80000000 0x10000000>;
 	};
+
+	/*
+	 * No critical trip on purpose: the kernel answers it by switching
+	 * off, and that takes the flight core down as well. What to do at
+	 * each step is up to userspace, which is told over netlink.
+	 */
+	thermal-zones {
+		soc-thermal {
+			polling-delay-passive = <1000>;
+			polling-delay = <1000>;
+			thermal-sensors = <&soc_temp>;
+
+			trips {
+				soc_warm: soc-warm {
+					temperature = <80000>;
+					hysteresis = <10000>;
+					type = "passive";
+				};
+
+				soc_hot: soc-hot {
+					temperature = <90000>;
+					hysteresis = <10000>;
+					type = "passive";
+				};
+
+				soc_overheat: soc-overheat {
+					temperature = <100000>;
+					hysteresis = <10000>;
+					type = "hot";
+				};
+			};
+		};
+	};
 };
 
 &pinctrl {
