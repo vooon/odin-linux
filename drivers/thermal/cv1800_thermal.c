@@ -7,6 +7,7 @@
 #include <linux/bits.h>
 #include <linux/clk.h>
 #include <linux/io.h>
+#include <linux/math.h>
 #include <linux/interrupt.h>
 #include <linux/module.h>
 #include <linux/of.h>
@@ -45,6 +46,9 @@
 #define  TEMPSEN_RESULT_RESULT_MASK			GENMASK(12, 0)
 #define  TEMPSEN_RESULT_MAX_RESULT_MASK			GENMASK(28, 16)
 #define  TEMPSEN_RESULT_CLR_MAX_RESULT			BIT(31)
+#define TEMPSEN_DDR_CTRL				0x30
+#define  TEMPSEN_DDR_CTRL_OUT_EN			BIT(0)
+#define TEMPSEN_DDR_THRESHOLD				0x34
 #define TEMPSEN_THRESHOLD(n)				(0x40 + (n) * 4)
 #define  TEMPSEN_THRESHOLD_HIGH_OFFSET			0
 #define  TEMPSEN_THRESHOLD_LOW_OFFSET			16
@@ -52,12 +56,40 @@
 #define  TEMPSEN_AUTO_PERIOD_AUTO_CYCLE_MASK		GENMASK(23, 0)
 #define  TEMPSEN_AUTO_PERIOD_AUTO_CYCLE_OFFSET		0
 
+/*
+ * Above the high threshold the sensor tells the memory controller to refresh
+ * more often, below the low one to go back. The values are the vendor's.
+ */
+#define CV1800_DDR_REFRESH_HIGH				85000
+#define CV1800_DDR_REFRESH_LOW				75000
+
 struct cv1800_thermal_zone {
 	struct device *dev;
 	void __iomem *base;
 	struct clk *clk_tempsen;
 	u32 sample_cycle;
 };
+
+/*
+ *	Raw register value to temperature (mC) formula:
+ *
+ *		       read_val * 1000 * 716
+ *	Temperature = ----------------------- - 273000
+ *				divider
+ *
+ *	where divider should be ticks number of accumulation period,
+ *	e.g. 2048 for TEMPSEN_CTRL_ACCSEL_2048T
+ */
+static int cv1800_calc_temp(u32 result)
+{
+	return (result * 1000) * 716 / 2048 - 273000;
+}
+
+/* Rounded up, so that the interrupt comes when the temperature is reached. */
+static u32 cv1800_calc_raw(int temp)
+{
+	return DIV_ROUND_UP((temp + 273000) * 2048, 1000 * 716);
+}
 
 static void cv1800_thermal_init(struct cv1800_thermal_zone *ctz)
 {
@@ -81,6 +113,12 @@ static void cv1800_thermal_init(struct cv1800_thermal_zone *ctz)
 	regval |= ctz->sample_cycle << TEMPSEN_AUTO_PERIOD_AUTO_CYCLE_OFFSET;
 	writel(regval, base + TEMPSEN_AUTO_PERIOD);
 
+	writel((cv1800_calc_raw(CV1800_DDR_REFRESH_LOW) << TEMPSEN_THRESHOLD_LOW_OFFSET) |
+	       (cv1800_calc_raw(CV1800_DDR_REFRESH_HIGH) << TEMPSEN_THRESHOLD_HIGH_OFFSET),
+	       base + TEMPSEN_DDR_THRESHOLD);
+	writel(readl(base + TEMPSEN_DDR_CTRL) | TEMPSEN_DDR_CTRL_OUT_EN,
+	       base + TEMPSEN_DDR_CTRL);
+
 	regval = readl(base + TEMPSEN_CTRL);
 	regval &= ~TEMPSEN_CTRL_SEL_MASK;
 	regval |= 1 << TEMPSEN_CTRL_SEL_OFFSET;
@@ -88,8 +126,9 @@ static void cv1800_thermal_init(struct cv1800_thermal_zone *ctz)
 	writel(regval, base + TEMPSEN_CTRL);
 }
 
-static void cv1800_thermal_deinit(struct cv1800_thermal_zone *ctz)
+static void cv1800_thermal_deinit(void *data)
 {
+	struct cv1800_thermal_zone *ctz = data;
 	void __iomem *base = ctz->base;
 	u32 regval;
 
@@ -98,26 +137,6 @@ static void cv1800_thermal_deinit(struct cv1800_thermal_zone *ctz)
 	writel(regval, base + TEMPSEN_CTRL);
 
 	writel(0, base + TEMPSEN_INTR_EN);
-}
-
-/*
- *	Raw register value to temperature (mC) formula:
- *
- *		       read_val * 1000 * 716
- *	Temperature = ----------------------- - 273000
- *				divider
- *
- *	where divider should be ticks number of accumulation period,
- *	e.g. 2048 for TEMPSEN_CTRL_ACCSEL_2048T
- */
-static int cv1800_calc_temp(u32 result)
-{
-	return (result * 1000) * 716 / 2048 - 273000;
-}
-
-static u32 cv1800_calc_raw(int temp)
-{
-	return (temp + 273000) * 2048 / (1000 * 716);
 }
 
 static int cv1800_set_threshold(struct cv1800_thermal_zone *ctz,
@@ -152,6 +171,10 @@ static int cv1800_get_temp(struct thermal_zone_device *tdev, int *temperature)
 	u32 result;
 
 	result = readl(base + TEMPSEN_RESULT(0)) & TEMPSEN_RESULT_RESULT_MASK;
+	/* No measurement yet: the first one takes a while after the start. */
+	if (!result)
+		return -EAGAIN;
+
 	*temperature = cv1800_calc_temp(result);
 
 	return 0;
@@ -232,6 +255,11 @@ static int cv1800_thermal_probe(struct platform_device *pdev)
 
 	cv1800_thermal_init(ctz);
 
+	/* Runs after the zone and the interrupt are gone. */
+	ret = devm_add_action_or_reset(&pdev->dev, cv1800_thermal_deinit, ctz);
+	if (ret)
+		return ret;
+
 	tdev = devm_thermal_of_zone_register(&pdev->dev, 0, ctz,
 					     &cv1800_thermal_ops);
 	if (IS_ERR(tdev))
@@ -247,13 +275,6 @@ static int cv1800_thermal_probe(struct platform_device *pdev)
 	platform_set_drvdata(pdev, ctz);
 
 	return 0;
-}
-
-static void cv1800_thermal_remove(struct platform_device *pdev)
-{
-	struct cv1800_thermal_zone *ctz = platform_get_drvdata(pdev);
-
-	cv1800_thermal_deinit(ctz);
 }
 
 static int __maybe_unused cv1800_thermal_suspend(struct device *dev)
@@ -281,7 +302,6 @@ static SIMPLE_DEV_PM_OPS(cv1800_thermal_pm_ops,
 
 static struct platform_driver cv1800_thermal_driver = {
 	.probe = cv1800_thermal_probe,
-	.remove = cv1800_thermal_remove,
 	.driver = {
 		.name = "cv1800-thermal",
 		.pm = &cv1800_thermal_pm_ops,
